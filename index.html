@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Midnight Matinee — A Double Feature</title>
+<meta name="claude:search" content="Midnight Matinee is an original first-person 3D double-feature game that runs in the browser. Reel One, The Glass Hour, is a night-time spy shooter with stealth, gunfights and gadgets; Reel Two, The Salt Crown, is a desert adventure with a whip, rope swings, ruins and a truck chase down a flooding canyon. Play with keyboard and mouse or a controller; it has graphics settings up to 4K and a built-in GPU benchmark. Also called a spy FPS and whip adventure game.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=IM+Fell+English+SC&family=Limelight&family=Michroma&display=swap" rel="stylesheet">
+<style>
+:root{ --ink:#07090c; --paper:#efe6d2; --bulb:#ffd98a; --spy:#35f0d0; --spy2:#ff9d3c; --adv:#f2c14e; --adv2:#e0623a; --accent:var(--spy); --ui:"Barlow Condensed","Arial Narrow",Arial,sans-serif; }
+*{box-sizing:border-box} html,body{margin:0;height:100%;background:#000;color:var(--paper);font-family:var(--ui);overflow:hidden;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#stage{position:fixed;inset:0} canvas#view{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.layer{position:absolute;inset:0} .hidden{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--bulb);outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="stage">
+<canvas id="view" tabindex="0"></canvas>
+
+<style>
+/* ---------- HUD ---------- */
+#hud{pointer-events:none;font-weight:600;letter-spacing:.06em;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+body.adv{--accent:var(--adv)}
+#xh{position:absolute;left:50%;top:50%;width:0;height:0}
+#xh i{position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 2px #000}
+#xh i:nth-child(1){width:2px;height:8px;left:-1px;top:calc(-8px - var(--gap,6px))} #xh i:nth-child(2){width:2px;height:8px;left:-1px;top:var(--gap,6px)}
+#xh i:nth-child(3){height:2px;width:8px;top:-1px;left:calc(-8px - var(--gap,6px))} #xh i:nth-child(4){height:2px;width:8px;top:-1px;left:var(--gap,6px)}
+#xh b{position:absolute;width:2px;height:2px;left:-1px;top:-1px;background:#fff}
+#xh.anchor i{background:var(--accent)} #xh.anchor::after{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border:2px solid var(--accent);transform:rotate(45deg);box-shadow:0 0 10px var(--accent)}
+#xh.off{opacity:0}
+#hm{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;opacity:0;transform:rotate(45deg)}
+#hm::before,#hm::after{content:"";position:absolute;background:#fff;left:12px;top:0;width:2px;height:26px;box-shadow:0 0 3px #000} #hm::after{transform:rotate(90deg)}
+#hm.kill::before,#hm.kill::after{background:#ff4a3a}
+#vitals{position:absolute;left:3vw;bottom:5vh;width:min(22vw,320px)}
+#vitals .lbl{font-size:13px;opacity:.7} #hpbar{height:6px;background:rgba(255,255,255,.14);margin-top:4px;position:relative}
+#hpbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left;transition:transform .15s} #hpbar.low i{background:#ff5340}
+#ammo{position:absolute;right:3vw;bottom:5vh;text-align:right} #ammo .mag{font-size:clamp(34px,4.6vh,64px);line-height:1;font-weight:700} #ammo .res{font-size:clamp(16px,2vh,26px);opacity:.65;margin-left:6px}
+#ammo .wname{font-size:13px;opacity:.7;margin-top:2px} #ammo .gad{font-size:13px;color:var(--accent);margin-top:2px}
+#objs{position:absolute;left:3vw;top:4vh;max-width:min(34vw,460px)} #objs h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--accent);letter-spacing:.2em}
+#objs div{font-size:clamp(15px,1.9vh,22px);margin:3px 0;padding-left:20px;position:relative;font-weight:500;letter-spacing:.02em} #objs div::before{content:"";position:absolute;left:2px;top:.42em;width:8px;height:8px;border:1.5px solid var(--paper);transform:rotate(45deg)}
+#objs div.done{opacity:.45;text-decoration:line-through} #objs div.done::before{background:var(--accent);border-color:var(--accent)} #objs div.new{animation:objin .9s}
+@keyframes objin{from{color:var(--accent);transform:translateX(-12px);opacity:0}}
+#aware{position:absolute;left:50%;top:7vh;transform:translateX(-50%);text-align:center;font-size:13px;letter-spacing:.3em;opacity:0;transition:opacity .25s}
+#aware .bar{width:160px;height:3px;background:rgba(255,255,255,.2);margin:6px auto 0} #aware .bar i{display:block;height:100%;width:0;background:#ffd040} #aware.hot .bar i{background:#ff4030} #aware.hot{color:#ff6a58}
+#marker{position:absolute;left:0;top:0;width:0;height:0} #marker i{position:absolute;left:-7px;top:-7px;width:14px;height:14px;border:2px solid var(--accent);transform:rotate(45deg);box-shadow:0 0 8px var(--accent)} #marker span{position:absolute;top:14px;left:-40px;width:80px;text-align:center;font-size:13px;color:var(--accent)}
+#prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);font-size:clamp(16px,2.1vh,24px);padding:7px 16px;background:rgba(5,8,11,.6);border-left:3px solid var(--accent);white-space:nowrap}
+#prompt kbd{font:inherit;color:#000;background:var(--paper);padding:0 7px;margin-right:8px;border-radius:2px} #prompt u{display:block;height:3px;background:var(--accent);margin-top:5px;width:0;text-decoration:none}
+#subs{position:absolute;left:50%;bottom:13vh;transform:translateX(-50%);max-width:min(76vw,1100px);text-align:center;font-size:clamp(18px,2.5vh,30px);font-weight:500;letter-spacing:.01em;line-height:1.25;padding:6px 16px;background:rgba(0,0,0,.45)}
+#subs b{color:var(--accent);font-weight:700;margin-right:8px;letter-spacing:.12em;font-size:.8em}
+#toast{position:absolute;left:50%;top:22vh;transform:translateX(-50%);font-size:clamp(15px,2vh,22px);letter-spacing:.34em;color:var(--accent);opacity:0;transition:opacity .4s}
+#toast.on{opacity:1}
+#dmgdir{position:absolute;left:50%;top:50%;width:0;height:0} #dmgdir i{position:absolute;left:-60px;top:-150px;width:120px;height:26px;border-top:5px solid rgba(255,60,40,.85);border-radius:50%;transform-origin:60px 150px;opacity:0}
+#timer{position:absolute;left:50%;top:3.5vh;transform:translateX(-50%);font-size:clamp(26px,4vh,48px);font-weight:700;color:#ff6a4a;letter-spacing:.1em}
+#veh{position:absolute;right:3vw;bottom:5vh;text-align:right} #veh .spd{font-size:clamp(44px,7vh,92px);font-weight:700;line-height:.9} #veh .u{font-size:15px;opacity:.7;letter-spacing:.3em}
+#flood{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);width:min(40vw,520px);text-align:center;font-size:13px;letter-spacing:.3em} #flood .bar{height:5px;background:rgba(255,255,255,.16);margin-top:6px;position:relative} #flood .bar i{position:absolute;left:0;top:0;bottom:0;background:#6fd3ff} #flood.near{color:#ff7a5a} #flood.near .bar i{background:#ff5a3a}
+#bars::before,#bars::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;transition:height .8s} #bars::before{top:0} #bars::after{bottom:0} #bars.on::before,#bars.on::after{height:11vh}
+#fps{position:absolute;right:8px;top:6px;font:12px/1.3 ui-monospace,Consolas,monospace;color:#9f9;text-align:right;text-shadow:0 0 2px #000;white-space:pre}
+</style>
+<div id="hud" class="layer hidden">
+  <div id="bars" class="layer"></div>
+  <div id="xh"><i></i><i></i><i></i><i></i><b></b></div><div id="hm"></div><div id="dmgdir"><i></i><i></i><i></i><i></i></div>
+  <div id="marker" class="hidden"><i></i><span></span></div>
+  <div id="objs"></div><div id="aware"><span>HIDDEN</span><div class="bar"><i></i></div></div>
+  <div id="timer" class="hidden"></div><div id="toast"></div>
+  <div id="prompt" class="hidden"></div><div id="subs" class="hidden"></div>
+  <div id="vitals"><div class="lbl">VITALS</div><div id="hpbar"><i></i></div></div>
+  <div id="ammo"><span class="mag">12</span><span class="res">48</span><div class="wname"></div><div class="gad"></div></div>
+  <div id="veh" class="hidden"><div class="spd">0</div><div class="u">KM/H</div></div>
+  <div id="flood" class="hidden"><span>FLOOD FRONT</span><div class="bar"><i></i></div></div>
+</div>
+<div id="fps" class="hidden"></div>
+
+<style>
+/* ---------- title / menus ---------- */
+.screen{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(120% 90% at 50% 0%,#1a1410 0%,#0a0908 55%,#030303 100%);overflow:auto}
+#title{justify-content:flex-start;padding:3.2vh 3vw 2vh}
+.marquee{position:relative;padding:1.8vh 5vw 1.4vh;border:2px solid #3a2c18;border-radius:10px;background:linear-gradient(#17110a,#0c0906);box-shadow:0 0 60px rgba(255,190,90,.12),inset 0 0 30px rgba(0,0,0,.8);text-align:center}
+.marquee::before{content:"";position:absolute;inset:6px;border-radius:6px;background:radial-gradient(circle,var(--bulb) 0 2.2px,transparent 3px) 0 0/22px 22px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);padding:9px;animation:bulbs 1.4s steps(2) infinite;opacity:.9;filter:drop-shadow(0 0 4px #ffb84a)}
+@keyframes bulbs{50%{background-position:11px 11px}}
+.marquee h1{font-family:Limelight,"Bebas Neue",Georgia,serif;font-weight:400;font-size:clamp(34px,6.4vh,92px);margin:0;letter-spacing:.06em;color:#ffe9bd;text-shadow:0 0 18px rgba(255,180,70,.55),0 2px 0 #5a3a10}
+.marquee p{margin:.2vh 0 0;font-size:clamp(13px,1.9vh,22px);letter-spacing:.5em;color:#c9a86a;text-indent:.5em}
+.reels{display:grid;grid-template-columns:1fr 1fr;gap:min(3vw,44px);width:min(1500px,92vw);margin:2.6vh 0 1.6vh;flex:1;min-height:0}
+.poster{position:relative;border-radius:6px;overflow:hidden;min-height:44vh;display:flex;flex-direction:column;justify-content:flex-end;padding:2.4vh 2vw;text-align:left;border:1px solid rgba(255,255,255,.14);transition:transform .25s,box-shadow .25s;isolation:isolate}
+.poster:hover,.poster:focus-visible{transform:translateY(-6px);box-shadow:0 24px 60px rgba(0,0,0,.7)}
+.poster .art{position:absolute;inset:0;z-index:-1}
+.poster .reel{font-size:clamp(12px,1.7vh,18px);letter-spacing:.5em;opacity:.85}
+.poster h2{margin:.4vh 0;font-weight:400;font-size:clamp(30px,5.6vh,78px);line-height:.95}
+.poster .tag{font-size:clamp(14px,2vh,23px);max-width:30em;font-weight:500;letter-spacing:.02em;line-height:1.25;opacity:.92}
+.poster .go{margin-top:1.6vh;display:flex;gap:10px;flex-wrap:wrap}
+.poster .go span{font-size:clamp(14px,1.9vh,21px);letter-spacing:.24em;padding:.7vh 1.3vw;border:1.5px solid currentColor;font-weight:600}
+.poster .go span.fill{background:currentColor} .poster .go span.fill em{font-style:normal;color:#0a0a0a}
+#p-spy{color:#dffcf6;background:#06141a} #p-spy h2{font-family:Michroma,var(--ui);letter-spacing:.04em;font-size:clamp(24px,4.4vh,60px)}
+#p-spy .art{background:radial-gradient(60% 46% at 68% 34%,rgba(53,240,208,.20),transparent 70%),linear-gradient(180deg,#071c26 0%,#04090d 62%,#020405 100%)}
+#p-spy .art::before{content:"";position:absolute;left:68%;top:34%;width:min(46vh,34vw);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 13px,rgba(53,240,208,.34) 13px 14.5px),conic-gradient(from 300deg,rgba(255,157,60,.55) 0 7deg,transparent 7deg 360deg);-webkit-mask:radial-gradient(circle,#000 0 66%,transparent 70%);mask:radial-gradient(circle,#000 0 66%,transparent 70%);animation:spin 60s linear infinite}
+#p-spy .art::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,transparent 0 46px,rgba(160,215,235,.05) 46px 47px),linear-gradient(0deg,rgba(2,4,5,.95) 12%,transparent 55%)}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+#p-adv{color:#fff1d2;background:#2a1208} #p-adv h2{font-family:"IM Fell English SC",Georgia,serif;letter-spacing:.02em}
+#p-adv .art{background:radial-gradient(circle at 30% 30%,#ffe4a0 0 9%,#f9b955 9.4% 10%,rgba(249,185,85,.0) 34%),linear-gradient(180deg,#e9873d 0%,#c9542a 34%,#7a2a18 62%,#2a0f08 100%)}
+#p-adv .art::before{content:"";position:absolute;inset:38% 0 0 0;background:#5b2114;clip-path:polygon(0 38%,9% 30%,14% 12%,27% 10%,31% 34%,44% 40%,52% 22%,66% 20%,70% 6%,84% 4%,88% 30%,100% 36%,100% 100%,0 100%);opacity:.9}
+#p-adv .art::after{content:"";position:absolute;inset:56% 0 0 0;background:linear-gradient(#2b0f09,#120604);clip-path:polygon(0 30%,16% 18%,22% 44%,38% 50%,47% 30%,58% 60%,74% 40%,86% 52%,100% 22%,100% 100%,0 100%)}
+.bar{display:flex;gap:min(2.4vw,34px);align-items:center;flex-wrap:wrap;justify-content:center;font-size:clamp(14px,1.9vh,21px);letter-spacing:.24em}
+.bar button{padding:.6vh .4vw;opacity:.75;border-bottom:1.5px solid transparent} .bar button:hover,.bar button:focus-visible{opacity:1;border-color:var(--bulb);color:var(--bulb)}
+#gpuline{margin-top:1vh;font-size:13px;letter-spacing:.14em;opacity:.5;text-align:center}
+.panel{width:min(780px,92vw);max-height:92vh;overflow:auto;background:rgba(10,12,15,.94);border:1px solid rgba(255,255,255,.14);padding:3vh 3vw;border-top:3px solid var(--accent)}
+.panel h3{margin:0 0 .4em;font-size:clamp(24px,3.6vh,44px);font-weight:600;letter-spacing:.12em} .panel h5{margin:0 0 1.2em;font-size:14px;letter-spacing:.34em;color:var(--accent);font-weight:600}
+.panel p{font-size:clamp(16px,2.1vh,22px);line-height:1.45;font-weight:400;letter-spacing:.01em;margin:.5em 0;min-height:1.4em}
+.btns{display:flex;gap:12px;flex-wrap:wrap;margin-top:2.4vh} .btn{padding:1.1vh 1.8vw;border:1.5px solid var(--paper);font-size:clamp(15px,2vh,21px);letter-spacing:.22em;font-weight:600}
+.btn:hover,.btn:focus-visible{background:var(--paper);color:#000} .btn.pri{background:var(--accent);border-color:var(--accent);color:#04100e} .btn.pri:hover{filter:brightness(1.15);color:#000}
+.overlay{background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center}
+.rows{display:grid;grid-template-columns:1fr 1.2fr;gap:1.1vh 2vw;align-items:center;font-size:clamp(15px,1.9vh,20px);letter-spacing:.08em} .rows select,.rows input[type=range]{width:100%;font:inherit;accent-color:var(--bulb)} .rows select{background:#14171b;color:var(--paper);border:1px solid #444;padding:4px 6px}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:.7vh 1.4vw;font-size:clamp(14px,1.8vh,19px);letter-spacing:.04em;font-weight:400} .keys b{color:var(--accent);font-weight:600;white-space:nowrap}
+.stats{display:grid;grid-template-columns:1fr auto;gap:.6vh 2vw;font-size:clamp(16px,2.1vh,23px);margin-top:1vh} .stats b{text-align:right;color:var(--accent)}
+#loading{background:#000;flex-direction:column;gap:2vh} #loading .lt{font-family:Limelight,Georgia,serif;font-size:clamp(22px,3.4vh,40px);color:#ffe9bd;letter-spacing:.1em} #loading .lb{width:min(420px,60vw);height:3px;background:#222} #loading .lb i{display:block;height:100%;width:0;background:var(--bulb);transition:width .2s} #loading .ls{font-size:14px;letter-spacing:.3em;opacity:.6}
+#fade{background:#000;opacity:0;pointer-events:none;transition:opacity .6s} #fade.on{opacity:1}
+#card{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;pointer-events:none;opacity:0;transition:opacity 1.2s} #card.on{opacity:1}
+#card .c1{font-size:clamp(14px,2vh,22px);letter-spacing:.6em;color:var(--accent)} #card .c2{font-size:clamp(40px,8vh,120px);line-height:1;margin:.1em 0;font-family:Limelight,Georgia,serif;text-shadow:0 4px 30px #000} #card .c3{font-size:clamp(16px,2.3vh,26px);letter-spacing:.3em;opacity:.8}
+body.spy #card .c2{font-family:Michroma,var(--ui);font-size:clamp(30px,6vh,90px)} body.adv #card .c2{font-family:"IM Fell English SC",Georgia,serif}
+@media (max-width:820px){.reels{grid-template-columns:1fr}.poster{min-height:30vh}.keys{grid-template-columns:auto 1fr}}
+</style>
+<div id="title" class="layer screen">
+  <div class="marquee"><h1>MIDNIGHT MATINEE</h1><p>AN ORIGINAL DOUBLE FEATURE</p></div>
+  <div class="reels">
+    <button class="poster" id="p-spy" data-reel="spy"><div class="art"></div><div class="reel">REEL ONE · SPY THRILLER</div><h2>THE GLASS HOUR</h2>
+      <div class="tag">One night. One listening station on a drowned quay. Whoever owns the clock owns the truth — and at 04:00 it stops telling it.</div><div class="go"></div></button>
+    <button class="poster" id="p-adv" data-reel="adv"><div class="art"></div><div class="reel">REEL TWO · WHIP &amp; WHEELS ADVENTURE</div><h2>The Salt Crown</h2>
+      <div class="tag">1951. A buried stair, a crown that holds back a river, and a very long drive with half a canyon chasing you.</div><div class="go"></div></button>
+  </div>
+  <div class="bar"><button data-act="settings">SETTINGS</button><button data-act="controls">CONTROLS</button><button data-act="bench">GPU BENCHMARK</button><button data-act="full">FULLSCREEN</button></div>
+  <div id="gpuline"></div>
+</div>
+<div id="card" class="layer"><div class="c1"></div><div class="c2"></div><div class="c3"></div></div>
+<div id="fade" class="layer"></div>
+<div id="brief" class="layer overlay hidden"><div class="panel"><h5></h5><h3></h3><div class="txt"></div><div class="btns"><button class="btn pri" data-act="begin">BEGIN</button><button class="btn" data-act="quit">BACK</button></div></div></div>
+<div id="pause" class="layer overlay hidden"><div class="panel"><h5>PAUSED</h5><h3></h3><div class="btns"><button class="btn pri" data-act="resume">RESUME</button><button class="btn" data-act="retry">RESTART CHECKPOINT</button><button class="btn" data-act="settings">SETTINGS</button><button class="btn" data-act="controls">CONTROLS</button><button class="btn" data-act="quit">QUIT TO LOBBY</button></div></div></div>
+<div id="dead" class="layer overlay hidden"><div class="panel"><h5>REEL SNAPPED</h5><h3></h3><p></p><div class="btns"><button class="btn pri" data-act="retry">RETRY FROM CHECKPOINT</button><button class="btn" data-act="quit">QUIT TO LOBBY</button></div></div></div>
+<div id="debrief" class="layer overlay hidden"><div class="panel"><h5></h5><h3></h3><p></p><div class="stats"></div><div class="btns"><button class="btn pri" data-act="next">CONTINUE</button><button class="btn" data-act="quit">LOBBY</button></div></div></div>
+<div id="settings" class="layer overlay hidden"><div class="panel"><h5>SETTINGS</h5><h3>Picture &amp; Controls</h3>
+  <div class="rows">
+    <label for="s-preset">Graphics preset</label><select id="s-preset"><option value="ultra">Cinematic (4K-class GPUs)</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+    <label for="s-scale">Render scale <span id="s-scale-v"></span></label><input id="s-scale" type="range" min="50" max="150" step="5">
+    <label for="s-dyn">Dynamic resolution</label><select id="s-dyn"><option value="1">On (hold frame rate)</option><option value="0">Off (fixed resolution)</option></select>
+    <label for="s-fov">Field of view <span id="s-fov-v"></span></label><input id="s-fov" type="range" min="60" max="100" step="1">
+    <label for="s-sens">Look sensitivity <span id="s-sens-v"></span></label><input id="s-sens" type="range" min="20" max="300" step="5">
+    <label for="s-inv">Invert Y</label><select id="s-inv"><option value="0">Off</option><option value="1">On</option></select>
+    <label for="s-diff">Difficulty</label><select id="s-diff"><option value="0">Matinee (relaxed)</option><option value="1">Feature (standard)</option><option value="2">Midnight (hard)</option></select>
+    <label for="s-vol">Master volume</label><input id="s-vol" type="range" min="0" max="100" step="5">
+    <label for="s-mus">Music</label><input id="s-mus" type="range" min="0" max="100" step="5">
+    <label for="s-fpsc">Frame counter</label><select id="s-fpsc"><option value="0">Off</option><option value="1">On</option></select>
+  </div><p id="s-res" style="font-size:14px;opacity:.6;letter-spacing:.1em"></p>
+  <div class="btns"><button class="btn pri" data-act="close">DONE</button></div></div></div>
+<div id="controls" class="layer overlay hidden"><div class="panel"><h5>CONTROLS</h5><h3>Keyboard · Mouse · Controller</h3>
+  <div class="keys"><b>W A S D</b><span>Move / steer</span><b>Left stick</b><span>Move / steer</span><b>Mouse</b><span>Look</span><b>Right stick</b><span>Look</span><b>Left click</b><span>Fire / crack whip</span><b>RT</b><span>Fire / throttle</span>
+  <b>Right click</b><span>Aim / whip swing</span><b>LT</b><span>Aim / swing / brake</span><b>Space</b><span>Jump · handbrake</span><b>A</b><span>Jump · handbrake</span><b>Shift</b><span>Sprint</span><b>L3</b><span>Sprint</span>
+  <b>C / Ctrl</b><span>Crouch (quieter, harder to see)</span><b>B</b><span>Crouch</span><b>E</b><span>Interact (hold where shown)</span><b>X</b><span>Interact</span><b>R</b><span>Reload</span><b>X</b><span>Reload</span>
+  <b>V</b><span>Melee / silent takedown</span><b>RB</b><span>Melee</span><b>F</b><span>Gadget</span><b>LB</b><span>Gadget</span><b>1 2 3 · Q</b><span>Weapons</span><b>Y</b><span>Next weapon</span><b>B key</b><span>Cockpit / chase camera</span><b>D-pad up</b><span>Camera</span><b>Esc / P</b><span>Pause</span><b>Start</b><span>Pause</span></div>
+  <div class="btns"><button class="btn pri" data-act="close">DONE</button></div></div></div>
+<div id="bench" class="layer overlay hidden"><div class="panel"><h5>GPU BENCHMARK</h5><h3></h3><p></p><div class="stats"></div><div class="btns"><button class="btn pri" data-act="benchrun">RUN AGAIN</button><button class="btn" data-act="close">DONE</button></div></div></div>
+<div id="loading" class="layer screen"><div class="lt">MIDNIGHT MATINEE</div><div class="lb"><i></i></div><div class="ls">THREADING THE PROJECTOR</div></div>
+</div>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/", "three-mesh-bvh": "./vendor/three-mesh-bvh/index.module.js" } }</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
